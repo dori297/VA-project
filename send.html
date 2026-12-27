@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V20으로 주소 보내기</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef3f1;--fg:#17302b;--line:#9fb5ae;--field:#fff;--go:#0b6e5a}
+@media (prefers-color-scheme:dark){:root{--bg:#10201c;--fg:#e3efeb;--line:#47645c;--field:#182d28;--go:#2a9d82}}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 system-ui,sans-serif}
+main{max-width:30rem;margin:0 auto;padding:24px 18px}
+h1{font-size:1.4rem;margin:0 0 20px}
+label{display:block;margin:16px 0 4px}
+input,button{box-sizing:border-box;width:100%;font:inherit;border-radius:6px;padding:12px}
+input{border:1px solid var(--line);background:var(--field);color:var(--fg)}
+#url{font-size:1.3rem}
+button{margin-top:18px;border:0;background:var(--go);color:#fff;font-weight:700;padding:16px}
+button:disabled{opacity:.5}
+#msg{min-height:3em;margin-top:14px}
+details{margin-top:20px}
+</style>
+</head>
+<body>
+<main>
+<h1>V20으로 주소 보내기</h1>
+<label for="url">단축주소</label>
+<input id="url" type="url" inputmode="url" placeholder="https://is.gd/…" autocomplete="off">
+<button id="send">V20으로 보내기</button>
+<div id="msg" role="status"></div>
+<details id="set">
+<summary>토픽 설정</summary>
+<label for="topic">토픽 이름 (16자 이상, 이 브라우저에만 저장)</label>
+<input id="topic" type="password" autocomplete="off">
+</details>
+</main>
+<script>
+const HOSTS = ['is.gd'];  // 다른 단축주소 서비스를 쓰면 여기에 추가
+const $ = id => document.getElementById(id);
+const say = t => { $('msg').textContent = t; };
+try { $('topic').value = localStorage.getItem('gzTopic') || ''; } catch (e) {}
+if (!$('topic').value) $('set').open = true;
+
+$('send').onclick = async () => {
+  const topic = $('topic').value.trim();
+  let text = $('url').value.trim();
+  if (text && !/^https?:\/\//i.test(text)) text = 'https://' + text;
+  if (!/^[\w-]{16,64}$/.test(topic)) {
+    $('set').open = true;
+    return say('토픽 이름은 영문, 숫자, -, _ 로 16자 이상이어야 합니다.');
+  }
+  let url;
+  try { url = new URL(text); } catch (e) { return say('주소를 확인해 주세요.'); }
+  if (!HOSTS.includes(url.hostname) || url.pathname.length < 2 || url.search) {
+    return say('보낼 수 있는 주소는 ' + HOSTS.join(', ') + ' 단축주소뿐입니다.');
+  }
+  url.protocol = 'https:';
+  try { localStorage.setItem('gzTopic', topic); } catch (e) {}
+  $('send').disabled = true;
+  say('보내는 중');
+  try {
+    const res = await fetch('https://ntfy.sh/' + topic, { method: 'POST', body: url.href });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    say('ntfy에 전달했습니다. V20 수신은 따로 확인해야 합니다. ' + url.href);
+    $('url').value = '';
+  } catch (e) {
+    say('보내지 못했습니다 (' + e.message + '). 연결을 확인하고 다시 보내세요.');
+  }
+  $('send').disabled = false;
+};
+</script>
+</body>
+</html>
